@@ -31,5 +31,70 @@ class StreamReaderTest extends \PHPUnit_Framework_TestCase
             }
         }
     }
-}
 
+
+    private array $tmpFiles = [];
+
+    private function tmpFile(string $contents): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'csv');
+        file_put_contents($file, $contents);
+        $this->tmpFiles[] = $file;
+        return $file;
+    }
+
+    public function tearDown(): void
+    {
+        foreach ($this->tmpFiles as $file) {
+            @unlink($file);
+        }
+    }
+
+    private function readAll(string $contents): array
+    {
+        return iterator_to_array(Parser::stream($this->tmpFile($contents)), false);
+    }
+
+    public function testReadsCrOnlyLineEndings()
+    {
+        $this->assertEquals([
+            ['a' => '1', 'b' => '2'],
+            ['a' => '3', 'b' => '4'],
+        ], $this->readAll("a,b\r1,2\r3,4\r"));
+    }
+
+    public function testReadsCrOnlyLineEndingsAfterBom()
+    {
+        $this->assertEquals([
+            ['a' => '1', 'b' => '2'],
+        ], $this->readAll(Parser::BOM . "\"a\",\"b\"\r\"1\",\"2\"\r"));
+    }
+
+    public function testCrlfLineEndingsKeepQuotedCarriageReturns()
+    {
+        $this->assertEquals([
+            ['a' => "x\ry", 'b' => '2'],
+        ], $this->readAll("a,b\r\n\"x\ry\",2\r\n"));
+    }
+
+    public function testSkipsBlankLines()
+    {
+        $this->assertEquals([
+            ['a' => '1', 'b' => '2'],
+            ['a' => '3', 'b' => '4'],
+        ], $this->readAll("a,b\n1,2\n\n3,4\n\n"));
+    }
+
+    public function testPadsShortRowsAndDropsExtraFields()
+    {
+        $this->assertEquals([
+            ['a' => '1', 'b' => ''],
+            ['a' => '3', 'b' => '4'],
+        ], $this->readAll("a,b\n1\n3,4,5\n"));
+    }
+
+    public function testEmptyFileYieldsNoRows()
+    {
+        $this->assertEquals([], $this->readAll(''));
+    }
+}
