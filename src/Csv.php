@@ -85,59 +85,137 @@ class Csv
         $this->data = array_filter($this->data, $callback);
     }
 
+    /**
+     * Add a column to the end of every row that doesn't already have it
+     */
     public function addColumn($column, $default='')
     {
-        // TODO
+        foreach ($this->data as $i => $row) {
+            if (! array_key_exists($column, $row)) {
+                $this->data[$i][$column] = $default;
+            }
+        }
     }
 
     public function removeColumn($column)
     {
-        // TODO
+        foreach ($this->data as $i => $row) {
+            unset($this->data[$i][$column]);
+        }
     }
 
+    /**
+     * Remove a row by its key (as returned by getData()/toArray())
+     */
     public function removeRowByIndex($index)
     {
-        // TODO
+        unset($this->data[$index]);
     }
 
-    public function removeRow($col, $val)
+    /**
+     * Remove every row where $column equals $value (compared as strings, so 22 matches "22")
+     */
+    public function removeRow($column, $value)
     {
-        // TODO
+        $this->removeRows([$column => $value]);
     }
 
-    public function removeRows($rows)
+    /**
+     * Remove every row matching all of the given column => value criteria
+     */
+    public function removeRows(array $criteria)
     {
-        // TODO
+        $this->filterRows(function ($row) use ($criteria) {
+            foreach ($criteria as $column => $value) {
+                if (! array_key_exists($column, $row) || (string) $row[$column] !== (string) $value) {
+                    return true;
+                }
+            }
+            return false;
+        });
     }
 
-    public function reorderColumn($col, $index)
+    /**
+     * Move a column to the given position (0 = first column)
+     */
+    public function reorderColumn($column, $index)
     {
-        // TODO
+        $this->reorderColumns([$column => $index]);
     }
 
-    public function reorderColumns($rows)
+    /**
+     * Move several columns, e.g. ['colname1' => 0, 'colname2' => 4]; other columns keep their relative order
+     */
+    public function reorderColumns(array $columns)
     {
-        // TODO
+        foreach (array_keys($columns) as $column) {
+            if (! $this->columnExists($column)) {
+                throw new Exception('Column does not exist');
+            }
+        }
+        $order = array_values(array_diff($this->getKeys(), array_keys($columns)));
+        asort($columns);
+        foreach ($columns as $column => $index) {
+            array_splice($order, $index, 0, [$column]);
+        }
+        $this->reKey($order);
     }
 
-    public function reorderRow($col, $val, $index)
-    {
-        // TODO
-    }
-
-    public function reorderRows($rows)
-    {
-        // TODO
-    }
-
+    /**
+     * Sort rows by a column, 'asc' or 'desc'
+     */
     public function reorderRowsByColumn($column, $type='asc')
     {
-        // TODO
+        $this->sortRows([[$column, $type]]);
     }
 
-    public function reorderRowsByColumns($columns)
+    /**
+     * Sort rows by several columns, e.g. ['name', 'id' => 'desc'] (name ascending, then id descending).
+     * Numeric values sort before text, numbers compare as numbers and text as strings. Equal rows keep their order.
+     */
+    public function reorderRowsByColumns(array $columns)
     {
-        // TODO
+        $sorts = [];
+        foreach ($columns as $column => $type) {
+            // list shorthand ['name'] means ascending; numeric column names (e.g. 2024 => 'desc') become int keys, so check the value
+            $isDirection = is_string($type) && in_array(strtolower($type), ['asc', 'desc'], true);
+            $sorts[] = is_int($column) && ! $isDirection ? [$type, 'asc'] : [$column, $type];
+        }
+        $this->sortRows($sorts);
+    }
+
+    /**
+     * @param array $sorts list of [column, 'asc'|'desc'] pairs
+     */
+    protected function sortRows(array $sorts)
+    {
+        foreach ($sorts as $i => list($column, $type)) {
+            $type = is_string($type) ? strtolower($type) : $type;
+            if ($type !== 'asc' && $type !== 'desc') {
+                throw new Exception('Invalid sort direction ' . var_export($type, true) . ", must be 'asc' or 'desc'");
+            }
+            $sorts[$i][1] = $type === 'desc' ? -1 : 1;
+        }
+
+        usort($this->data, function ($rowA, $rowB) use ($sorts) {
+            foreach ($sorts as list($column, $direction)) {
+                $x = $rowA[$column] ?? '';
+                $y = $rowB[$column] ?? '';
+                $xNumeric = is_numeric($x);
+                $yNumeric = is_numeric($y);
+                if ($xNumeric && $yNumeric) {
+                    $cmp = $x <=> $y;
+                } elseif ($xNumeric !== $yNumeric) {
+                    $cmp = $xNumeric ? -1 : 1; // numbers before text, so mixed columns sort consistently
+                } else {
+                    $cmp = strcmp((string) $x, (string) $y);
+                }
+                if ($cmp !== 0) {
+                    return $cmp * $direction;
+                }
+            }
+            return 0;
+        });
     }
 
     public function removeDuplicates($column)
