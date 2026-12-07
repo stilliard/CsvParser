@@ -168,4 +168,21 @@ class CsvTest extends PHPUnit_Framework_TestCase
         $csv->reKey(['name', 'id']);
         $this->assertEquals("", $parser->toString($csv));
     }
+
+
+    public function testMapColumnAfterFirstRowFilteredOut()
+    {
+        $this->csv->filterRows(function ($row) {
+            return $row['id'] != 1;
+        });
+        $this->csv->mapColumn('name', 'strtoupper');
+        $this->assertEquals([['id' => 2, 'name' => 'BILL']], array_values($this->parser->toArray($this->csv)));
+    }
+
+    public function testRemoveDuplicatesComparesValuesStrictly()
+    {
+        $csv = $this->parser->fromString("code\n1\n01\n1e0\n1\n01");
+        $csv->removeDuplicates('code');
+        $this->assertEquals(['1', '01', '1e0'], array_column($csv->getData(), 'code'));
+    }
 }
