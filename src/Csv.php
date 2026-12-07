@@ -197,13 +197,10 @@ class Csv
             $sorts[$i][1] = $type === 'desc' ? -1 : 1;
         }
 
-        // sort positions rather than rows, using position as the tie-break (usort isn't stable before PHP 8)
-        $rows = array_values($this->data);
-        $positions = array_keys($rows);
-        usort($positions, function ($a, $b) use ($rows, $sorts) {
+        usort($this->data, function ($rowA, $rowB) use ($sorts) {
             foreach ($sorts as list($column, $direction)) {
-                $x = $rows[$a][$column] ?? '';
-                $y = $rows[$b][$column] ?? '';
+                $x = $rowA[$column] ?? '';
+                $y = $rowB[$column] ?? '';
                 $xNumeric = is_numeric($x);
                 $yNumeric = is_numeric($y);
                 if ($xNumeric && $yNumeric) {
@@ -217,11 +214,8 @@ class Csv
                     return $cmp * $direction;
                 }
             }
-            return $a <=> $b;
+            return 0;
         });
-        $this->data = array_map(function ($i) use ($rows) {
-            return $rows[$i];
-        }, $positions);
     }
 
     public function removeDuplicates($column)

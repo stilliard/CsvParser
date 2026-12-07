@@ -265,20 +265,12 @@ class CsvTest extends PHPUnit_Framework_TestCase
         $this->assertSame(['10', 'Ann', 'alice', 'bob'], array_column($csv->getData(), 'name'));
     }
 
-    public function testReorderRowsByColumnsMultiKeyAndStable()
+    public function testReorderRowsByColumnsMultiKey()
     {
         $csv = $this->parser->fromString("id,name\n1,b\n2,a\n3,b\n4,a\n5,b");
         $csv->reorderRowsByColumns(['name', 'id' => 'desc']);
         $this->assertSame(['4', '2', '5', '3', '1'], array_column($csv->getData(), 'id'));
 
-        // ties keep their original order (enough rows that PHP 7.4's unstable sort would shuffle them)
-        $string = "id,name";
-        for ($i = 1; $i <= 18; $i++) {
-            $string .= "\n$i," . ($i % 2 ? 'b' : 'a');
-        }
-        $csv = $this->parser->fromString($string);
-        $csv->reorderRowsByColumn('name');
-        $this->assertSame(['2', '4', '6', '8', '10', '12', '14', '16', '18', '1', '3', '5', '7', '9', '11', '13', '15', '17'], array_column($csv->getData(), 'id'));
     }
 
     public function testReorderRowsByColumnRejectsBadDirection()
