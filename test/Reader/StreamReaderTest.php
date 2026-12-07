@@ -97,4 +97,38 @@ class StreamReaderTest extends \PHPUnit_Framework_TestCase
     {
         $this->assertEquals([], $this->readAll(''));
     }
+
+    public function testCrOnlyKeepsQuotedCarriageReturns()
+    {
+        $this->assertEquals([
+            ['a' => "x\ry", 'b' => '2'],
+            ['a' => 'say "hi"', 'b' => "p\rq"],
+        ], $this->readAll("a,b\r\"x\ry\",2\r\"say \"\"hi\"\"\",\"p\rq\"\r"));
+    }
+
+    public function testCrOnlyWithFirstLineLongerThanReadChunk()
+    {
+        $long = str_repeat('x', 20000);
+        $this->assertEquals([
+            [$long => '1', 'b' => '2'],
+            [$long => '3', 'b' => '4'],
+        ], $this->readAll("$long,b\r1,2\r3,4\r"));
+    }
+
+    public function testLfFileWithQuotedCrInLongFirstLineIsNotTreatedAsCrOnly()
+    {
+        $long = str_repeat('x', 20000);
+        $this->assertEquals([
+            ["a\r$long" => "x\ry", 'b' => '2'],
+        ], $this->readAll("\"a\r$long\",b\n\"x\ry\",2\n"));
+    }
+
+    public function testCrOnlyWithQuotedFieldSpanningReadChunks()
+    {
+        $long = str_repeat('x', 9000) . "\r" . str_repeat('z', 9000);
+        $this->assertEquals([
+            ['a' => $long, 'b' => '1'],
+            ['a' => 'y', 'b' => '2'],
+        ], $this->readAll("a,b\r\"$long\",1\ry,2\r"));
+    }
 }

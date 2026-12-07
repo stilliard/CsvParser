@@ -21,11 +21,11 @@ class StreamReader implements ReaderInterface
 
                 // fgetcsv only splits on LF, so read CR-only (classic Mac) files through a CR -> LF filter
                 fseek($handle, $start);
-                $sample = fread($handle, 8192);
+                $crOnly = self::hasCrOnlyLineEndings($handle, $parser->fieldEnclosure);
                 fseek($handle, $start);
-                if (strpos($sample, "\r") !== false && strpos($sample, "\n") === false) {
+                if ($crOnly) {
                     CrToLfFilter::register();
-                    stream_filter_append($handle, CrToLfFilter::NAME, STREAM_FILTER_READ);
+                    stream_filter_append($handle, CrToLfFilter::NAME, STREAM_FILTER_READ, $parser->fieldEnclosure);
                 }
             }
 
@@ -57,5 +57,40 @@ class StreamReader implements ReaderInterface
         } finally {
             fclose($handle);
         }
+    }
+
+    /**
+     * Whether the first line ending outside a quoted field is a lone CR (not CRLF).
+     * Reads in chunks until one is found, so long first rows and quoted CRs/LFs are handled.
+     */
+    private static function hasCrOnlyLineEndings($handle, string $enclosure): bool
+    {
+        $inQuotes = false;
+        while (($chunk = fread($handle, 8192)) !== false && $chunk !== '') {
+            $parts = $enclosure === '' ? [$chunk] : explode($enclosure, $chunk);
+            $last = count($parts) - 1;
+            foreach ($parts as $i => $part) {
+                // each enclosure char toggles quote state ("" escapes toggle twice, so cancel out)
+                if ($i > 0) {
+                    $inQuotes = ! $inQuotes;
+                }
+                if ($inQuotes) {
+                    continue;
+                }
+                $cr = strpos($part, "\r");
+                $lf = strpos($part, "\n");
+                if ($lf !== false && ($cr === false || $lf < $cr)) {
+                    return false;
+                }
+                if ($cr !== false) {
+                    if (isset($part[$cr + 1])) {
+                        return $part[$cr + 1] !== "\n";
+                    }
+                    // CR ends this part: the next char is an enclosure, or the start of the next chunk
+                    return $i < $last || fread($handle, 1) !== "\n";
+                }
+            }
+        }
+        return false;
     }
 }
