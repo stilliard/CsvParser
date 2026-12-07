@@ -232,4 +232,12 @@ air, moon roof, loaded'\t'4799.00'";
 
         $this->assertEquals($expected, $actual);
     }
+
+
+    public function testFromStringKeepsZeroRows()
+    {
+        $parser = new \CsvParser\Parser();
+        $csv = $parser->fromString("n\n1\n0\n2");
+        $this->assertEquals([['n' => '1'], ['n' => '0'], ['n' => '2']], $parser->toArray($csv));
+    }
 }
