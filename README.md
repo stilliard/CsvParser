@@ -84,7 +84,7 @@ $csv->mapRows(function ($row) {
     return $row;
 });
 
-// add a column
+// add a column (to the end of any row that doesn't already have it)
 $csv->addColumn('codename', 'default value');
 
 // remove a column
@@ -95,11 +95,11 @@ $csv->filterRows(function ($row) {
     return $row['id'] != '#'; // remove rows where the id column just has a hash inside
 });
 
-// remove row by index
+// remove row by index (its key in toArray())
 $csv->removeRowByIndex(4);
-// or remove row(s) by column value, such as id 22
+// or remove row(s) by column value, such as id 22 (values compare as strings, so 22 matches "22")
 $csv->removeRow('id', 22);
-// or remove row(s) by multiple creiteria, such as when id 22 AND when name is 'some name'
+// or remove row(s) by multiple criteria, such as when id 22 AND when name is 'some name'
 $csv->removeRows(['id'=>22, 'name'=>'some name']);
 
 // Column reordering
@@ -107,15 +107,9 @@ $csv->reorderColumn('colname', 0); // move to position 0 (the start)
 // or multiple
 $csv->reorderColumns(['colname1'=>0, 'colname2'=>4]);
 
-// Row reordering
-// to move the row with id of 22 to the start
-$csv->reorderRow('id', 22, 0);
-// or move id 22 to the start, and id 5 after it
-$csv->reorderRows('id', [22 => 0, 5 => 1]);
-
-// Sort rows by a column
+// Sort rows by a column (numbers compare numerically, everything else as strings)
 $csv->reorderRowsByColumn('id', 'desc');
-// or even multiples:
+// or even multiples, e.g. by name ascending then id descending:
 $csv->reorderRowsByColumns(['name', 'id' => 'desc']);
 
 // Output
@@ -256,7 +250,7 @@ $parser->addMiddleware(new DatetimeMiddleware());
 // Escape specific text fields
 $parser->addMiddleware(new TextFieldMiddleware([
     'fields' => ['long_id', 'phone_number'],
-]);
+]));
 
 // Encoding check options:
 // action: 'warn' (default), 'throw', or 'fix'
