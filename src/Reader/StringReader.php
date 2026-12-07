@@ -44,7 +44,7 @@ class StringReader implements ReaderInterface
 
         // any lines found? loop them
         if ( ! empty($lines)) {
-            $lines = array_values(array_filter($lines)); // filter out blank lines & re-index
+            $lines = array_values(array_filter($lines, 'strlen')); // filter out blank lines (but keep "0") & re-index
             foreach ($lines as $i => $line) {
                 $fields = str_getcsv($line, $d, $e, "\\");
                 $data[$i] = array();
