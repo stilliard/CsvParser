@@ -9,7 +9,7 @@ Quickly take in and output csv formats.
 
 ## Install
 ```bash
-composer require stilliard/csvparser 1.5.0
+composer require stilliard/csvparser 2.0.0
 ```
 
 ## Example usage:
@@ -68,7 +68,7 @@ var_dump($csv->getKeys());
 // want to force a column sort / index?
 $csv->reKey(['id', 'name', 'email']);
 
-// append/prepend rows
+// add rows to the end / start
 $csv->appendRow(['id'=>3, 'name'=>'Ben']);
 $csv->prependRow(['id'=>4, 'name'=>'Barry']);
 
@@ -84,22 +84,22 @@ $csv->mapRows(function ($row) {
     return $row;
 });
 
-// add a column
+// add a column (to the end of any row that doesn't already have it)
 $csv->addColumn('codename', 'default value');
 
 // remove a column
 $csv->removeColumn('codename');
 
-// filter down rows
+// filter down rows (rows are re-indexed from 0 afterwards)
 $csv->filterRows(function ($row) {
     return $row['id'] != '#'; // remove rows where the id column just has a hash inside
 });
 
-// remove row by index
+// remove row by index (0 = first row)
 $csv->removeRowByIndex(4);
-// or remove row(s) by column value, such as id 22
+// or remove row(s) by column value, such as id 22 (values compare as strings, so 22 matches "22")
 $csv->removeRow('id', 22);
-// or remove row(s) by multiple creiteria, such as when id 22 AND when name is 'some name'
+// or remove row(s) by multiple criteria, such as when id 22 AND when name is 'some name'
 $csv->removeRows(['id'=>22, 'name'=>'some name']);
 
 // Column reordering
@@ -107,15 +107,9 @@ $csv->reorderColumn('colname', 0); // move to position 0 (the start)
 // or multiple
 $csv->reorderColumns(['colname1'=>0, 'colname2'=>4]);
 
-// Row reordering
-// to move the row with id of 22 to the start
-$csv->reorderRow('id', 22, 0);
-// or move id 22 to the start, and id 5 after it
-$csv->reorderRows('id', [22 => 0, 5 => 1]);
-
-// Sort rows by a column
+// Sort rows by a column (numbers compare numerically, everything else as strings; ties keep their order)
 $csv->reorderRowsByColumn('id', 'desc');
-// or even multiples:
+// or even multiples, e.g. by name ascending then id descending:
 $csv->reorderRowsByColumns(['name', 'id' => 'desc']);
 
 // Output
@@ -135,6 +129,21 @@ $csv->removeDuplicates('email');
 // Remove blanks
 $csv->removeBlanks('email');
 
+```
+
+## CSV files without a header row
+
+By default the first line is read as the column headings. If your file has no header row, supply the headings and the first line is read as data:
+
+```php
+$parser = new Parser();
+$parser->headings = ['id', 'name'];
+$csv = $parser->fromString("1,Bob\n2,Bill");
+
+// or when streaming
+foreach (Parser::stream('input.csv', ['headings' => ['id', 'name']]) as $row) {
+    var_dump($row); // ['id' => '1', 'name' => 'Bob'], ...
+}
 ```
 
 ## UTF-8 byte order mark (BOM) for Excel
@@ -256,7 +265,7 @@ $parser->addMiddleware(new DatetimeMiddleware());
 // Escape specific text fields
 $parser->addMiddleware(new TextFieldMiddleware([
     'fields' => ['long_id', 'phone_number'],
-]);
+]));
 
 // Encoding check options:
 // action: 'warn' (default), 'throw', or 'fix'
@@ -271,6 +280,15 @@ $parser->addMiddleware(new EncodingCheckMiddleware([
 
 See the [`MiddlewareTest.php`](test/MiddlewareTest.php) file for more usage examples.
 
+
+## Upgrading from 1.x to 2.0
+
+- `appendRow()` now adds to the **end** and `prependRow()` to the **start**. In 1.x they were the wrong way round, so swap any calls.
+- `filterRows()`, `removeDuplicates()` and `removeBlanks()` now re-index rows from 0. In 1.x the original keys were kept (e.g. `[0, 1, 3]`), so `json_encode()` of the result gave an object rather than a list.
+- `removeDuplicates()` compares values as exact strings, so `1` and `01` are no longer treated as duplicates.
+- `addColumn()`, `removeColumn()`, `removeRowByIndex()`, `removeRow()`, `removeRows()`, `reorderColumn(s)()` and `reorderRowsByColumn(s)()` now work. In 1.x they were documented but silently did nothing.
+- The unimplemented `reorderRow()` and `reorderRows()` stubs were removed.
+- Supports PHP 7.4 through the latest 8.x.
 
 ## License
 [![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fstilliard%2FCsvParser.svg?type=large)](https://app.fossa.io/projects/git%2Bgithub.com%2Fstilliard%2FCsvParser?ref=badge_large)
