@@ -18,7 +18,8 @@ class StreamReader implements ReaderInterface
             rewind($handle);
         }
 
-        $headings = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure);
+        // escape char passed explicitly as PHP 8.4+ deprecates omitting it; "\\" is the long-standing default
+        $headings = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\");
 
         // fallback for non-seekable streams, works for unquoted headings only
         if ($headings && isset($headings[0])) {
@@ -26,7 +27,7 @@ class StreamReader implements ReaderInterface
         }
 
         $index = 0;
-        while (($row = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure)) !== false) {
+        while (($row = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\")) !== false) {
             $combined = array_combine($headings, $row);
             $combined = $parser->applyStringReaderMiddlewareToRow($combined, $index, $headings);
             yield $combined;
