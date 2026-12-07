@@ -18,6 +18,10 @@ class Parser
     // Readers always strip a leading BOM, regardless of this setting.
     public bool $bom = false;
 
+    // Column headings to use when the input has no header row; the first line is then read as data.
+    // Leave null to read headings from the first line.
+    public ?array $headings = null;
+
     // Middleware stacks
     public array $middleware = [];
 
@@ -65,6 +69,7 @@ class Parser
             $options['lineDelimiter'] ?? null
         );
         $parser->bom = $options['bom'] ?? false;
+        $parser->headings = $options['headings'] ?? null;
         return $parser;
     }
 

@@ -12,7 +12,7 @@ class StringReader implements ReaderInterface
         $string = \CsvParser\Parser::stripBom($string);
 
         // Handle empty string case
-        if (empty($string)) {
+        if ($string === '') {
             return new \CsvParser\Csv($data);
         }
 
@@ -22,16 +22,22 @@ class StringReader implements ReaderInterface
         $l = $parser->lineDelimiter;
         // escape char passed explicitly as PHP 8.4+ deprecates omitting it; "\\" is the long-standing default
 
-        // get headings and body (if \n line feeds, also support reading on carriage returns)
-        list($headings, $body) = $l=="\n" ? preg_split('/[\n\r]/', $string, 2) : explode($l, $string, 2);
+        if ($parser->headings !== null) {
+            // headings supplied, so the whole string is body
+            $headings = $parser->headings;
+            $body = $string;
+        } else {
+            // get headings and body (if \n line feeds, also support reading on carriage returns)
+            list($headings, $body) = $l=="\n" ? preg_split('/[\n\r]/', $string, 2) : explode($l, $string, 2);
 
-        // Ensure $body is defined when the string contains only headers without a line break (i.e., no second element from split)
-        if (! isset($body)) {
-            $body = '';
+            // Ensure $body is defined when the string contains only headers without a line break (i.e., no second element from split)
+            if (! isset($body)) {
+                $body = '';
+            }
+
+            // format array of headings/keys
+            $headings = str_getcsv($headings, $d, $e, "\\");
         }
-
-        // format array of headings/keys
-        $headings = str_getcsv($headings, $d, $e, "\\");
 
         // Split row lines
         // to do this we replace new lines with a key and then explode on them
