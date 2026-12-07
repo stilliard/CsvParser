@@ -104,4 +104,19 @@ class BomTest extends \PHPUnit_Framework_TestCase
         Parser::write($this->expected, $file, ['bom' => true]);
         $this->assertEquals($this->expected, iterator_to_array(Parser::stream($file)));
     }
+
+    public function testStreamReaderSkipsBomOnNonSeekableStream()
+    {
+        // php://stdin isn't seekable, so run the read in a subprocess with the CSV piped in
+        $script = 'require ' . var_export(__DIR__ . '/../vendor/autoload.php', true) . ';'
+            . 'echo json_encode(iterator_to_array(\CsvParser\Parser::stream("php://stdin"), false));';
+        $process = proc_open([PHP_BINARY, '-r', $script], [['pipe', 'r'], ['pipe', 'w']], $pipes);
+        fwrite($pipes[0], Parser::BOM . "\"Company, Name\",n\n\"ACME, Inc.\",42\n");
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        $this->assertEquals([['Company, Name' => 'ACME, Inc.', 'n' => '42']], json_decode($output, true));
+    }
 }
