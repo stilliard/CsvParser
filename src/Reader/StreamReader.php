@@ -28,6 +28,13 @@ class StreamReader implements ReaderInterface
 
         $index = 0;
         while (($row = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\")) !== false) {
+            // skip blank lines, and pad short rows / drop extra fields (matching StringReader)
+            if ($row === [null]) {
+                continue;
+            }
+            if (count($row) !== count($headings)) {
+                $row = array_slice(array_pad($row, count($headings), ''), 0, count($headings));
+            }
             $combined = array_combine($headings, $row);
             $combined = $parser->applyStringReaderMiddlewareToRow($combined, $index, $headings);
             yield $combined;
