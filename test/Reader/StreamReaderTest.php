@@ -148,4 +148,22 @@ class StreamReaderTest extends \PHPUnit_Framework_TestCase
             ['a' => 'y', 'b' => '2'],
         ], $this->readAll("a,b\r\"$long\",1\ry,2\r"));
     }
+
+    public function testSuppliedHeadingsStripBomOnNonSeekableStream()
+    {
+        // php://stdin isn't seekable, so run the read in a subprocess with the CSV piped in
+        $script = 'require ' . var_export(__DIR__ . '/../../vendor/autoload.php', true) . ';'
+            . 'echo json_encode(iterator_to_array(\CsvParser\Parser::stream("php://stdin", ["headings" => ["id", "name"]]), false));';
+        $process = proc_open([PHP_BINARY, '-r', $script], [['pipe', 'r'], ['pipe', 'w']], $pipes);
+        fwrite($pipes[0], Parser::BOM . "1,Bob\n2,Bill\n");
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        $this->assertEquals([
+            ['id' => '1', 'name' => 'Bob'],
+            ['id' => '2', 'name' => 'Bill'],
+        ], json_decode($output, true));
+    }
 }

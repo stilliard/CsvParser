@@ -195,9 +195,9 @@ class Csv
                 $column = $type;
                 $type = 'asc';
             }
-            $type = strtolower($type);
+            $type = is_string($type) ? strtolower($type) : $type;
             if ($type !== 'asc' && $type !== 'desc') {
-                throw new Exception("Invalid sort direction '$type', must be 'asc' or 'desc'");
+                throw new Exception('Invalid sort direction ' . var_export($type, true) . ", must be 'asc' or 'desc'");
             }
             $sorts[$column] = $type === 'desc' ? -1 : 1;
         }

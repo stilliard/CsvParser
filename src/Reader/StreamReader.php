@@ -15,7 +15,8 @@ class StreamReader implements ReaderInterface
         }
 
         try {
-            if (stream_get_meta_data($handle)['seekable']) {
+            $seekable = stream_get_meta_data($handle)['seekable'];
+            if ($seekable) {
                 // skip a UTF-8 BOM (Excel adds one) before parsing, or fgetcsv returns a quoted first heading with literal quotes
                 $start = fread($handle, 3) === Parser::BOM ? 3 : 0;
 
@@ -48,6 +49,10 @@ class StreamReader implements ReaderInterface
                 // skip blank lines
                 if ($row === [null]) {
                     continue;
+                }
+                // non-seekable stream with supplied headings: a BOM is still on the first data field
+                if ($index === 0 && ! $seekable && $parser->headings !== null) {
+                    $row[0] = Parser::stripBom((string) $row[0]);
                 }
                 // pad short rows and drop extra fields, matching StringReader
                 if (count($row) !== $count) {

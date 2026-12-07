@@ -306,4 +306,16 @@ class CsvTest extends PHPUnit_Framework_TestCase
         $csv->removeRow('id', 1);
         $this->assertSame('[{"id":"2"},{"id":"3"}]', json_encode($this->parser->toArray($csv)));
     }
+
+    public function testReorderRowsByColumnRejectsNonStringDirection()
+    {
+        foreach ([null, ['asc'], 1] as $direction) {
+            try {
+                $this->csv->reorderRowsByColumn('id', $direction);
+                $this->fail('Expected exception for ' . var_export($direction, true));
+            } catch (\CsvParser\Exception $e) {
+                $this->assertStringContainsString('Invalid sort direction', $e->getMessage());
+            }
+        }
+    }
 }

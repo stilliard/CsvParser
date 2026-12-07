@@ -12,7 +12,7 @@ class StringReader implements ReaderInterface
         $string = \CsvParser\Parser::stripBom($string);
 
         // Handle empty string case
-        if (empty($string)) {
+        if ($string === '') {
             return new \CsvParser\Csv($data);
         }
 
