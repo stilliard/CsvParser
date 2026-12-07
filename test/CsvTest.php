@@ -17,7 +17,7 @@ class CsvTest extends PHPUnit_Framework_TestCase
 
         $this->csv->appendRow(array('id'=>3, 'name'=>'Ben'));
         $actual = $this->parser->toArray($this->csv);
-        $expected = array(array('id'=>3, 'name'=>'Ben'),array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'));
+        $expected = array(array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'),array('id'=>3, 'name'=>'Ben'));
         $this->assertEquals($expected, $actual);
     }
 
@@ -29,7 +29,7 @@ class CsvTest extends PHPUnit_Framework_TestCase
 
         $this->csv->prependRow(array('id'=>3, 'name'=>'Ben'));
         $actual = $this->parser->toArray($this->csv);
-        $expected = array(array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'),array('id'=>3, 'name'=>'Ben'));
+        $expected = array(array('id'=>3, 'name'=>'Ben'),array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'));
         $this->assertEquals($expected, $actual);
     }
 
@@ -167,5 +167,28 @@ class CsvTest extends PHPUnit_Framework_TestCase
         $csv = $parser->fromArray($array);
         $csv->reKey(['name', 'id']);
         $this->assertEquals("", $parser->toString($csv));
+    }
+
+    public function testMapColumnAfterFirstRowFilteredOut()
+    {
+        $this->csv->filterRows(function ($row) {
+            return $row['id'] != 1;
+        });
+        $this->csv->mapColumn('name', 'strtoupper');
+        $this->assertEquals([['id' => 2, 'name' => 'BILL']], array_values($this->parser->toArray($this->csv)));
+    }
+
+    public function testRemoveDuplicatesComparesValuesStrictly()
+    {
+        $csv = $this->parser->fromString("code\n1\n01\n1e0\n1\n01");
+        $csv->removeDuplicates('code');
+        $this->assertEquals(['1', '01', '1e0'], array_values(array_column($csv->getData(), 'code')));
+    }
+
+    public function testFromNullArrayIsEmpty()
+    {
+        $csv = $this->parser->fromArray(null);
+        $this->assertSame(0, $csv->getRowCount());
+        $this->assertSame([], $csv->getData());
     }
 }
