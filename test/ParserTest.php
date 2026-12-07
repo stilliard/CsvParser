@@ -240,4 +240,18 @@ air, moon roof, loaded'\t'4799.00'";
         $csv = $parser->fromString("n\n1\n0\n2");
         $this->assertEquals([['n' => '1'], ['n' => '0'], ['n' => '2']], $parser->toArray($csv));
     }
+
+    public function testFromStringWithSuppliedHeadings()
+    {
+        $parser = new \CsvParser\Parser();
+        $parser->headings = ['id', 'name'];
+        $csv = $parser->fromString(\CsvParser\Parser::BOM . "1,Bob\r\n2,Bill\n3");
+        $this->assertEquals([
+            ['id' => '1', 'name' => 'Bob'],
+            ['id' => '2', 'name' => 'Bill'],
+            ['id' => '3', 'name' => ''],
+        ], $parser->toArray($csv));
+        // and it round-trips through the writer with a header row
+        $this->assertSame("\"id\",\"name\"\n\"1\",\"Bob\"\n\"2\",\"Bill\"\n\"3\",\"\"", $parser->toString($csv));
+    }
 }

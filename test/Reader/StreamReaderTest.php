@@ -97,4 +97,21 @@ class StreamReaderTest extends \PHPUnit_Framework_TestCase
     {
         $this->assertEquals([], $this->readAll(''));
     }
+
+    public function testSuppliedHeadingsReadFirstLineAsData()
+    {
+        $file = $this->tmpFile("1,Bob\n2,Bill\n");
+        $this->assertEquals([
+            ['id' => '1', 'name' => 'Bob'],
+            ['id' => '2', 'name' => 'Bill'],
+        ], iterator_to_array(Parser::stream($file, ['headings' => ['id', 'name']]), false));
+    }
+
+    public function testSuppliedHeadingsWithBom()
+    {
+        $file = $this->tmpFile(Parser::BOM . "1,Bob\n");
+        $this->assertEquals([
+            ['id' => '1', 'name' => 'Bob'],
+        ], iterator_to_array(Parser::stream($file, ['headings' => ['id', 'name']]), false));
+    }
 }

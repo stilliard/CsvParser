@@ -29,14 +29,18 @@ class StreamReader implements ReaderInterface
                 }
             }
 
-            // escape char passed explicitly as PHP 8.4+ deprecates omitting it; "\\" is the long-standing default
-            $headings = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\");
-            if (! $headings) {
-                return;
-            }
+            if ($parser->headings !== null) {
+                $headings = $parser->headings;
+            } else {
+                // escape char passed explicitly as PHP 8.4+ deprecates omitting it; "\\" is the long-standing default
+                $headings = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\");
+                if (! $headings) {
+                    return;
+                }
 
-            // fallback for non-seekable streams, works for unquoted headings only
-            $headings[0] = Parser::stripBom((string) $headings[0]);
+                // fallback for non-seekable streams, works for unquoted headings only
+                $headings[0] = Parser::stripBom((string) $headings[0]);
+            }
             $count = count($headings);
 
             $index = 0;
