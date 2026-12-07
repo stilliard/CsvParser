@@ -32,5 +32,12 @@ class StringWriterTest extends \PHPUnit_Framework_TestCase
         $actual = StringWriter::write($this->parser, $this->parser->fromArray($input));
         $this->assertSame($expected, $actual);
     }
-}
 
+
+    public function testNullValuesWriteAsEmptyFields()
+    {
+        $parser = new Parser();
+        $csv = $parser->fromArray([['a' => null, 'b' => 1]]);
+        $this->assertSame("\"a\",\"b\"\n\"\",\"1\"", $parser->toString($csv));
+    }
+}

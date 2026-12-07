@@ -14,20 +14,25 @@ class StringWriter implements WriterInterface
             $firstLine = current($data);
             $headers = [];
             $output = [];
+
+            $e = $parser->fieldEnclosure;
+            $formatLine = function (array $line) use ($parser, $e) {
+                return implode($parser->fieldDelimiter, array_map(function ($value) use ($e) {
+                    // cast so nulls write as empty fields without a PHP 8.1+ deprecation
+                    return $e . str_replace($e, $e.$e, (string) $value) . $e;
+                }, $line));
+            };
+
             // only write header if the first line is an associative array
             if (Utils::isAssoc($firstLine)) {
                 $headers = array_keys($firstLine);
-                $output[] = implode($parser->fieldDelimiter, array_map(function ($value) use ($parser) {
-                    return $parser->fieldEnclosure . str_replace($parser->fieldEnclosure, $parser->fieldEnclosure.$parser->fieldEnclosure, $value) . $parser->fieldEnclosure;
-                }, $headers));
+                $output[] = $formatLine($headers);
             }
 
             $data = $parser->applyStringWriterMiddleware($data, $headers);
 
             foreach ($data as $line) {
-                $output[] = implode($parser->fieldDelimiter, array_map(function ($value) use ($parser) {
-                    return $parser->fieldEnclosure . str_replace($parser->fieldEnclosure, $parser->fieldEnclosure.$parser->fieldEnclosure, $value) . $parser->fieldEnclosure;
-                }, $line));
+                $output[] = $formatLine($line);
             }
 
             return ($parser->bom ? \CsvParser\Parser::BOM : '') . implode($parser->lineDelimiter, $output);
