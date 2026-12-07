@@ -68,7 +68,7 @@ var_dump($csv->getKeys());
 // want to force a column sort / index?
 $csv->reKey(['id', 'name', 'email']);
 
-// append/prepend rows
+// add rows to the end / start
 $csv->appendRow(['id'=>3, 'name'=>'Ben']);
 $csv->prependRow(['id'=>4, 'name'=>'Barry']);
 

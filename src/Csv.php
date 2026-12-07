@@ -8,7 +8,7 @@ class Csv
 
     public function __construct($array)
     {
-        $this->data = $array;
+        $this->data = $array ?? [];
     }
 
     public function getData()
@@ -51,17 +51,18 @@ class Csv
 
     public function appendRow($row)
     {
-        array_unshift($this->data, $row);
+        $this->data[] = $row;
     }
 
     public function prependRow($row)
     {
-        $this->data[] = $row;
+        array_unshift($this->data, $row);
     }
 
     public function columnExists($column)
     {
-        return isset($this->data[0][$column]);
+        $first = $this->first();
+        return is_array($first) && array_key_exists($column, $first);
     }
 
     public function mapColumn($column, $callback)
@@ -141,12 +142,14 @@ class Csv
 
     public function removeDuplicates($column)
     {
-        $index = array();
-        $this->filterRows(function ($row) use ($column, &$index) {
-            if (in_array($row[$column], $index)) {
+        // keyed lookup: strict string comparison (so '1' and '01' differ) and O(1) per row
+        $seen = array();
+        $this->filterRows(function ($row) use ($column, &$seen) {
+            $key = (string) $row[$column];
+            if (isset($seen[$key])) {
                 return false;
             }
-            $index[] = $row[$column];
+            $seen[$key] = true;
             return true;
         });
     }
