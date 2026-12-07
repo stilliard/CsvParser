@@ -292,4 +292,31 @@ class CsvTest extends PHPUnit_Framework_TestCase
             }
         }
     }
+
+    public function testReorderColumnsRejectsUnknownColumn()
+    {
+        $this->expectException(\CsvParser\Exception::class);
+        $this->csv->reorderColumn('typo', 0);
+    }
+
+    public function testReorderRowsByNumericColumnName()
+    {
+        $csv = $this->parser->fromString("name,2024\na,1\nb,3\nc,2");
+        $csv->reorderRowsByColumn('2024', 'desc');
+        $this->assertSame(['b', 'c', 'a'], array_column($csv->getData(), 'name'));
+        $csv->reorderRowsByColumns(['2024']);
+        $this->assertSame(['a', 'c', 'b'], array_column($csv->getData(), 'name'));
+        $csv->reorderRowsByColumns([2024 => 'desc']);
+        $this->assertSame(['b', 'c', 'a'], array_column($csv->getData(), 'name'));
+    }
+
+    public function testReorderRowsByMixedNumericAndTextColumn()
+    {
+        // numbers first (numerically), then text, whatever the input order
+        foreach (["10\n1a\n2", "1a\n2\n10", "2\n10\n1a"] as $values) {
+            $csv = $this->parser->fromString("code\n$values");
+            $csv->reorderRowsByColumn('code');
+            $this->assertSame(['2', '10', '1a'], array_column($csv->getData(), 'code'));
+        }
+    }
 }

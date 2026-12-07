@@ -148,6 +148,11 @@ class Csv
      */
     public function reorderColumns(array $columns)
     {
+        foreach (array_keys($columns) as $column) {
+            if (! $this->columnExists($column)) {
+                throw new Exception('Column does not exist');
+            }
+        }
         $order = array_values(array_diff($this->getKeys(), array_keys($columns)));
         asort($columns);
         foreach ($columns as $column => $index) {
@@ -161,35 +166,53 @@ class Csv
      */
     public function reorderRowsByColumn($column, $type='asc')
     {
-        $this->reorderRowsByColumns([$column => $type]);
+        $this->sortRows([[$column, $type]]);
     }
 
     /**
      * Sort rows by several columns, e.g. ['name', 'id' => 'desc'] (name ascending, then id descending).
-     * Numeric values compare as numbers, everything else as strings. Equal rows keep their order.
+     * Numeric values sort before text, numbers compare as numbers and text as strings. Equal rows keep their order.
      */
     public function reorderRowsByColumns(array $columns)
     {
         $sorts = [];
         foreach ($columns as $column => $type) {
-            if (is_int($column)) {
-                list($column, $type) = [$type, 'asc'];
-            }
+            // list shorthand ['name'] means ascending; numeric column names (e.g. 2024 => 'desc') become int keys, so check the value
+            $isDirection = is_string($type) && in_array(strtolower($type), ['asc', 'desc'], true);
+            $sorts[] = is_int($column) && ! $isDirection ? [$type, 'asc'] : [$column, $type];
+        }
+        $this->sortRows($sorts);
+    }
+
+    /**
+     * @param array $sorts list of [column, 'asc'|'desc'] pairs
+     */
+    protected function sortRows(array $sorts)
+    {
+        foreach ($sorts as $i => list($column, $type)) {
             $type = is_string($type) ? strtolower($type) : $type;
             if ($type !== 'asc' && $type !== 'desc') {
                 throw new Exception('Invalid sort direction ' . var_export($type, true) . ", must be 'asc' or 'desc'");
             }
-            $sorts[$column] = $type === 'desc' ? -1 : 1;
+            $sorts[$i][1] = $type === 'desc' ? -1 : 1;
         }
 
         // sort positions rather than rows, using position as the tie-break (usort isn't stable before PHP 8)
         $rows = array_values($this->data);
         $positions = array_keys($rows);
         usort($positions, function ($a, $b) use ($rows, $sorts) {
-            foreach ($sorts as $column => $direction) {
+            foreach ($sorts as list($column, $direction)) {
                 $x = $rows[$a][$column] ?? '';
                 $y = $rows[$b][$column] ?? '';
-                $cmp = is_numeric($x) && is_numeric($y) ? $x <=> $y : strcmp((string) $x, (string) $y);
+                $xNumeric = is_numeric($x);
+                $yNumeric = is_numeric($y);
+                if ($xNumeric && $yNumeric) {
+                    $cmp = $x <=> $y;
+                } elseif ($xNumeric !== $yNumeric) {
+                    $cmp = $xNumeric ? -1 : 1; // numbers before text, so mixed columns sort consistently
+                } else {
+                    $cmp = strcmp((string) $x, (string) $y);
+                }
                 if ($cmp !== 0) {
                     return $cmp * $direction;
                 }
