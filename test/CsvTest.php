@@ -17,7 +17,7 @@ class CsvTest extends PHPUnit_Framework_TestCase
 
         $this->csv->appendRow(array('id'=>3, 'name'=>'Ben'));
         $actual = $this->parser->toArray($this->csv);
-        $expected = array(array('id'=>3, 'name'=>'Ben'),array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'));
+        $expected = array(array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'),array('id'=>3, 'name'=>'Ben'));
         $this->assertEquals($expected, $actual);
     }
 
@@ -29,7 +29,7 @@ class CsvTest extends PHPUnit_Framework_TestCase
 
         $this->csv->prependRow(array('id'=>3, 'name'=>'Ben'));
         $actual = $this->parser->toArray($this->csv);
-        $expected = array(array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'),array('id'=>3, 'name'=>'Ben'));
+        $expected = array(array('id'=>3, 'name'=>'Ben'),array('id'=>1, 'name'=>'Bob'),array('id'=>2, 'name'=>'Bill'));
         $this->assertEquals($expected, $actual);
     }
 
@@ -98,7 +98,8 @@ class CsvTest extends PHPUnit_Framework_TestCase
         $csv->removeDuplicates('name');
 
         $actual = $parser->toArray($csv);
-        $expected = array(0=>array('id'=>1, 'name'=>'Bob'), 1=>array('id'=>2, 'name'=>'Bill'), 3=>array('id'=>4, 'name'=>'James'));
+        $expected = array(array('id'=>1, 'name'=>'Bob'), array('id'=>2, 'name'=>'Bill'), array('id'=>4, 'name'=>'James'));
+        $this->assertSame(array_keys($expected), array_keys($actual)); // re-indexed
         $this->assertEquals($expected, $actual);
     }
 
@@ -111,7 +112,8 @@ class CsvTest extends PHPUnit_Framework_TestCase
         $csv->removeBlanks('name');
 
         $actual = $parser->toArray($csv);
-        $expected = array(0=>array('id'=>1, 'name'=>'Bob'), 1=>array('id'=>2, 'name'=>'Bill'), 3=>array('id'=>4, 'name'=>'James'));
+        $expected = array(array('id'=>1, 'name'=>'Bob'), array('id'=>2, 'name'=>'Bill'), array('id'=>4, 'name'=>'James'));
+        $this->assertSame(array_keys($expected), array_keys($actual)); // re-indexed
         $this->assertEquals($expected, $actual);
     }
 
@@ -176,7 +178,7 @@ class CsvTest extends PHPUnit_Framework_TestCase
             return $row['id'] != 1;
         });
         $this->csv->mapColumn('name', 'strtoupper');
-        $this->assertEquals([['id' => 2, 'name' => 'BILL']], array_values($this->parser->toArray($this->csv)));
+        $this->assertEquals([['id' => 2, 'name' => 'BILL']], $this->parser->toArray($this->csv));
     }
 
     public function testRemoveDuplicatesComparesValuesStrictly()
@@ -184,5 +186,124 @@ class CsvTest extends PHPUnit_Framework_TestCase
         $csv = $this->parser->fromString("code\n1\n01\n1e0\n1\n01");
         $csv->removeDuplicates('code');
         $this->assertEquals(['1', '01', '1e0'], array_column($csv->getData(), 'code'));
+    }
+
+    private function csvFrom(string $string): \CsvParser\Csv
+    {
+        return $this->parser->fromString($string);
+    }
+
+    public function testFromNullArrayIsEmpty()
+    {
+        $csv = $this->parser->fromArray(null);
+        $this->assertSame(0, $csv->getRowCount());
+        $this->assertSame([], $csv->getData());
+    }
+
+    public function testAddColumn()
+    {
+        $this->csv->appendRow(['id' => 3, 'name' => 'Ben', 'email' => 'ben@example.com']);
+        $this->csv->addColumn('email', 'n/a');
+        $this->assertEquals([
+            ['id' => 1, 'name' => 'Bob', 'email' => 'n/a'],
+            ['id' => 2, 'name' => 'Bill', 'email' => 'n/a'],
+            ['id' => 3, 'name' => 'Ben', 'email' => 'ben@example.com'],
+        ], $this->csv->getData());
+    }
+
+    public function testAddColumnDefaultsToEmptyString()
+    {
+        $this->csv->addColumn('email');
+        $this->assertSame('', $this->csv->first()['email']);
+    }
+
+    public function testRemoveColumn()
+    {
+        $this->csv->removeColumn('name');
+        $this->assertEquals([['id' => 1], ['id' => 2]], $this->csv->getData());
+        $this->csv->removeColumn('missing'); // no-op
+        $this->assertEquals([['id' => 1], ['id' => 2]], $this->csv->getData());
+    }
+
+    public function testRemoveRowByIndex()
+    {
+        $csv = $this->csvFrom("id\n1\n2\n3");
+        $csv->removeRowByIndex(1);
+        $this->assertEquals([['id' => 1], ['id' => 3]], $csv->getData());
+        $csv->removeRowByIndex(1);
+        $this->assertEquals([['id' => 1]], $csv->getData());
+    }
+
+    public function testRemoveRowMatchesAsStrings()
+    {
+        $csv = $this->csvFrom("id,name\n22,Bob\n5,Bill\n22,Ben\n022,Barry");
+        $csv->removeRow('id', 22);
+        $this->assertEquals([['id' => '5', 'name' => 'Bill'], ['id' => '022', 'name' => 'Barry']], $csv->getData());
+    }
+
+    public function testRemoveRowsMatchesAllCriteria()
+    {
+        $csv = $this->csvFrom("id,name\n22,Bob\n22,some name\n5,some name");
+        $csv->removeRows(['id' => 22, 'name' => 'some name']);
+        $this->assertEquals([['id' => '22', 'name' => 'Bob'], ['id' => '5', 'name' => 'some name']], $csv->getData());
+    }
+
+    public function testReorderColumn()
+    {
+        $csv = $this->csvFrom("a,b,c\n1,2,3");
+        $csv->reorderColumn('c', 0);
+        $this->assertSame(['c', 'a', 'b'], $csv->getKeys());
+        $csv->reorderColumn('c', 99); // past the end moves to the end
+        $this->assertSame(['a', 'b', 'c'], $csv->getKeys());
+        $this->assertSame("\"a\",\"b\",\"c\"\n\"1\",\"2\",\"3\"", $this->parser->toString($csv));
+    }
+
+    public function testReorderColumns()
+    {
+        $csv = $this->csvFrom("a,b,c,d,e\n1,2,3,4,5");
+        $csv->reorderColumns(['e' => 0, 'a' => 3]);
+        $this->assertSame(['e', 'b', 'c', 'a', 'd'], $csv->getKeys());
+        $this->assertEquals(['e' => 5, 'b' => 2, 'c' => 3, 'a' => 1, 'd' => 4], $csv->first());
+    }
+
+    public function testReorderRowsByColumnNumericAndDesc()
+    {
+        $csv = $this->csvFrom("id,name\n10,a\n9,b\n100,c");
+        $csv->reorderRowsByColumn('id');
+        $this->assertSame(['9', '10', '100'], array_column($csv->getData(), 'id'));
+        $csv->reorderRowsByColumn('id', 'DESC');
+        $this->assertSame(['100', '10', '9'], array_column($csv->getData(), 'id'));
+    }
+
+    public function testReorderRowsByColumnStrings()
+    {
+        $csv = $this->csvFrom("name\nbob\nAnn\nalice\n10");
+        $csv->reorderRowsByColumn('name');
+        $this->assertSame(['10', 'Ann', 'alice', 'bob'], array_column($csv->getData(), 'name'));
+    }
+
+    public function testReorderRowsByColumnsIsStableAndMultiKey()
+    {
+        $csv = $this->csvFrom("id,name,n\n1,b,x\n2,a,y\n3,b,z\n4,a,w\n5,b,v");
+        $csv->reorderRowsByColumns(['name', 'id' => 'desc']);
+        $this->assertSame(['4', '2', '5', '3', '1'], array_column($csv->getData(), 'id'));
+
+        // ties keep their original order
+        $csv = $this->csvFrom("id,name\n1,b\n2,a\n3,b\n4,a\n5,b\n6,a\n7,b\n8,a\n9,b\n10,a\n11,b\n12,a\n13,b\n14,a\n15,b\n16,a\n17,b\n18,a");
+        $csv->reorderRowsByColumn('name');
+        $this->assertSame(['2', '4', '6', '8', '10', '12', '14', '16', '18', '1', '3', '5', '7', '9', '11', '13', '15', '17'], array_column($csv->getData(), 'id'));
+    }
+
+    public function testReorderRowsByColumnRejectsBadDirection()
+    {
+        $this->expectException(\CsvParser\Exception::class);
+        $this->csv->reorderRowsByColumn('id', 'sideways');
+    }
+
+    public function testFilteredRowsJsonEncodeAsList()
+    {
+        $csv = $this->csvFrom("id\n1\n2\n3");
+        $csv->removeRow('id', 1);
+        $this->assertSame('[{"id":"2"},{"id":"3"}]', json_encode($this->parser->toArray($csv)));
     }
 }

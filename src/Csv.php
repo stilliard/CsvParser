@@ -8,7 +8,7 @@ class Csv
 
     public function __construct($array)
     {
-        $this->data = $array;
+        $this->data = $array ?? [];
     }
 
     public function getData()
@@ -49,14 +49,20 @@ class Csv
         });
     }
 
+    /**
+     * Add a row to the end
+     */
     public function appendRow($row)
     {
-        array_unshift($this->data, $row);
+        $this->data[] = $row;
     }
 
+    /**
+     * Add a row to the start
+     */
     public function prependRow($row)
     {
-        $this->data[] = $row;
+        array_unshift($this->data, $row);
     }
 
     public function columnExists($column)
@@ -80,64 +86,139 @@ class Csv
         $this->data = array_map($callback, $this->data);
     }
 
+    /**
+     * Keep only rows the callback returns true for (rows are re-indexed from 0)
+     */
     public function filterRows($callback)
     {
-        $this->data = array_filter($this->data, $callback);
+        $this->data = array_values(array_filter($this->data, $callback));
     }
 
-    public function addColumn($column, $default='')
+    /**
+     * Add a column to the end of every row that doesn't already have it
+     */
+    public function addColumn($column, $default = '')
     {
-        // TODO
+        foreach ($this->data as $i => $row) {
+            if (! array_key_exists($column, $row)) {
+                $this->data[$i][$column] = $default;
+            }
+        }
     }
 
     public function removeColumn($column)
     {
-        // TODO
+        foreach ($this->data as $i => $row) {
+            unset($this->data[$i][$column]);
+        }
     }
 
+    /**
+     * Remove the row at the given position (0 = first row)
+     */
     public function removeRowByIndex($index)
     {
-        // TODO
+        array_splice($this->data, $index, 1);
     }
 
-    public function removeRow($col, $val)
+    /**
+     * Remove every row where $column equals $value (compared as strings, so 22 matches "22")
+     */
+    public function removeRow($column, $value)
     {
-        // TODO
+        $this->removeRows([$column => $value]);
     }
 
-    public function removeRows($rows)
+    /**
+     * Remove every row matching all of the given column => value criteria
+     */
+    public function removeRows(array $criteria)
     {
-        // TODO
+        $this->filterRows(function ($row) use ($criteria) {
+            foreach ($criteria as $column => $value) {
+                if (! array_key_exists($column, $row) || (string) $row[$column] !== (string) $value) {
+                    return true;
+                }
+            }
+            return false;
+        });
     }
 
-    public function reorderColumn($col, $index)
+    /**
+     * Move a column to the given position (0 = first column)
+     */
+    public function reorderColumn($column, $index)
     {
-        // TODO
+        $this->reorderColumns([$column => $index]);
     }
 
-    public function reorderColumns($rows)
+    /**
+     * Move several columns, e.g. ['colname1' => 0, 'colname2' => 4]; other columns keep their relative order
+     */
+    public function reorderColumns(array $columns)
     {
-        // TODO
+        $order = array_values(array_diff($this->getKeys(), array_keys($columns)));
+        asort($columns);
+        foreach ($columns as $column => $index) {
+            array_splice($order, $index, 0, [$column]);
+        }
+
+        $this->mapRows(function ($row) use ($order) {
+            $sorted = [];
+            foreach ($order as $column) {
+                if (array_key_exists($column, $row)) {
+                    $sorted[$column] = $row[$column];
+                }
+            }
+            // keep any columns not in the first row at the end
+            return $sorted + $row;
+        });
     }
 
-    public function reorderRow($col, $val, $index)
+    /**
+     * Sort rows by a column, 'asc' or 'desc'
+     */
+    public function reorderRowsByColumn($column, $type = 'asc')
     {
-        // TODO
+        $this->reorderRowsByColumns([$column => $type]);
     }
 
-    public function reorderRows($rows)
+    /**
+     * Sort rows by several columns, e.g. ['name', 'id' => 'desc'] (sorts by name asc, then id desc).
+     * Numeric values compare as numbers, everything else as strings. The sort is stable.
+     */
+    public function reorderRowsByColumns(array $columns)
     {
-        // TODO
-    }
+        $sorts = [];
+        foreach ($columns as $column => $type) {
+            if (is_int($column)) {
+                $column = $type;
+                $type = 'asc';
+            }
+            $type = strtolower($type);
+            if ($type !== 'asc' && $type !== 'desc') {
+                throw new Exception("Invalid sort direction '$type', must be 'asc' or 'desc'");
+            }
+            $sorts[$column] = $type === 'desc' ? -1 : 1;
+        }
 
-    public function reorderRowsByColumn($column, $type='asc')
-    {
-        // TODO
-    }
-
-    public function reorderRowsByColumns($columns)
-    {
-        // TODO
+        // tag rows with their position so ties keep their order (usort is not stable before PHP 8)
+        $rows = [];
+        foreach (array_values($this->data) as $i => $row) {
+            $rows[] = [$i, $row];
+        }
+        usort($rows, function ($a, $b) use ($sorts) {
+            foreach ($sorts as $column => $direction) {
+                $x = $a[1][$column] ?? '';
+                $y = $b[1][$column] ?? '';
+                $cmp = is_numeric($x) && is_numeric($y) ? $x <=> $y : strcmp((string) $x, (string) $y);
+                if ($cmp !== 0) {
+                    return $cmp * $direction;
+                }
+            }
+            return $a[0] <=> $b[0];
+        });
+        $this->data = array_column($rows, 1);
     }
 
     public function removeDuplicates($column)
