@@ -20,6 +20,7 @@ class StringReader implements ReaderInterface
         $d = $parser->fieldDelimiter;
         $e = $parser->fieldEnclosure;
         $l = $parser->lineDelimiter;
+        // escape char passed explicitly as PHP 8.4+ deprecates omitting it; "\\" is the long-standing default
 
         // get headings and body (if \n line feeds, also support reading on carriage returns)
         list($headings, $body) = $l=="\n" ? preg_split('/[\n\r]/', $string, 2) : explode($l, $string, 2);
@@ -30,7 +31,7 @@ class StringReader implements ReaderInterface
         }
 
         // format array of headings/keys
-        $headings = str_getcsv($headings, $d, $e);
+        $headings = str_getcsv($headings, $d, $e, "\\");
 
         // Split row lines
         // to do this we replace new lines with a key and then explode on them
@@ -45,7 +46,7 @@ class StringReader implements ReaderInterface
         if ( ! empty($lines)) {
             $lines = array_values(array_filter($lines)); // filter out blank lines & re-index
             foreach ($lines as $i => $line) {
-                $fields = str_getcsv($line, $d, $e);
+                $fields = str_getcsv($line, $d, $e, "\\");
                 $data[$i] = array();
                 // loop the headings to map to columns
                 foreach ($headings as $j => $heading) {

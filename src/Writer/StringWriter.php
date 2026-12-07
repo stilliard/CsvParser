@@ -18,7 +18,7 @@ class StringWriter implements WriterInterface
             if (Utils::isAssoc($firstLine)) {
                 $headers = array_keys($firstLine);
                 $output[] = implode($parser->fieldDelimiter, array_map(function ($value) use ($parser) {
-                    return $parser->fieldEnclosure . str_replace($parser->fieldEnclosure, $parser->fieldEnclosure.$parser->fieldEnclosure, $value) . $parser->fieldEnclosure;
+                    return $parser->fieldEnclosure . str_replace($parser->fieldEnclosure, $parser->fieldEnclosure.$parser->fieldEnclosure, (string) $value) . $parser->fieldEnclosure;
                 }, $headers));
             }
 
@@ -26,7 +26,7 @@ class StringWriter implements WriterInterface
 
             foreach ($data as $line) {
                 $output[] = implode($parser->fieldDelimiter, array_map(function ($value) use ($parser) {
-                    return $parser->fieldEnclosure . str_replace($parser->fieldEnclosure, $parser->fieldEnclosure.$parser->fieldEnclosure, $value) . $parser->fieldEnclosure;
+                    return $parser->fieldEnclosure . str_replace($parser->fieldEnclosure, $parser->fieldEnclosure.$parser->fieldEnclosure, (string) $value) . $parser->fieldEnclosure;
                 }, $line));
             }
 
