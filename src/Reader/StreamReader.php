@@ -18,7 +18,7 @@ class StreamReader implements ReaderInterface
         stream_filter_append($handle, StripBomFilter::NAME, STREAM_FILTER_READ);
 
         // escape char passed explicitly as PHP 8.4+ deprecates omitting it; "\\" is the long-standing default
-        $headings = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\");
+        $headings = $parser->headings ?? fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\");
 
         $index = 0;
         while (($row = fgetcsv($handle, 0, $parser->fieldDelimiter, $parser->fieldEnclosure, "\\")) !== false) {
