@@ -232,4 +232,32 @@ air, moon roof, loaded'\t'4799.00'";
 
         $this->assertEquals($expected, $actual);
     }
+
+    public function testFromStringKeepsZeroRows()
+    {
+        $parser = new \CsvParser\Parser();
+        $csv = $parser->fromString("n\n1\n0\n2");
+        $this->assertEquals([['n' => '1'], ['n' => '0'], ['n' => '2']], $parser->toArray($csv));
+    }
+
+    public function testFromStringWithSuppliedHeadings()
+    {
+        $parser = new \CsvParser\Parser();
+        $parser->headings = ['id', 'name'];
+        $csv = $parser->fromString(\CsvParser\Parser::BOM . "1,Bob\r\n2,Bill\n3");
+        $this->assertEquals([
+            ['id' => '1', 'name' => 'Bob'],
+            ['id' => '2', 'name' => 'Bill'],
+            ['id' => '3', 'name' => ''],
+        ], $parser->toArray($csv));
+        // and it writes back out with a header row
+        $this->assertSame("\"id\",\"name\"\n\"1\",\"Bob\"\n\"2\",\"Bill\"\n\"3\",\"\"", $parser->toString($csv));
+    }
+
+    public function testFromStringWithSuppliedHeadingsKeepsSingleZero()
+    {
+        $parser = new \CsvParser\Parser();
+        $parser->headings = ['n'];
+        $this->assertEquals([['n' => '0']], $parser->toArray($parser->fromString('0')));
+    }
 }

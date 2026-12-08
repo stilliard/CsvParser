@@ -131,6 +131,21 @@ $csv->removeBlanks('email');
 
 ```
 
+## CSV files without a header row
+
+By default the first line is read as the column headings. If your file has no header row, supply the headings and the first line is read as data:
+
+```php
+$parser = new Parser();
+$parser->headings = ['id', 'name'];
+$csv = $parser->fromString("1,Bob\n2,Bill");
+
+// or when streaming
+foreach (Parser::stream('input.csv', ['headings' => ['id', 'name']]) as $row) {
+    var_dump($row); // ['id' => '1', 'name' => 'Bob'], ...
+}
+```
+
 ## UTF-8 byte order mark (BOM) for Excel
 
 Excel opens a UTF-8 CSV without a BOM as Windows-1252, so `Industriegelände` shows as `IndustriegelÃ¤nde`.

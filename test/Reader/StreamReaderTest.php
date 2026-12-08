@@ -31,5 +31,62 @@ class StreamReaderTest extends \PHPUnit_Framework_TestCase
             }
         }
     }
-}
 
+    private array $tmpFiles = [];
+
+    private function tmpFile(string $contents): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'csv');
+        file_put_contents($file, $contents);
+        $this->tmpFiles[] = $file;
+        return $file;
+    }
+
+    public function tearDown(): void
+    {
+        foreach ($this->tmpFiles as $file) {
+            @unlink($file);
+        }
+    }
+
+    private function readAll(string $contents, ?array $options = null): array
+    {
+        return iterator_to_array(Parser::stream($this->tmpFile($contents), $options), false);
+    }
+
+    public function testSkipsBlankLines()
+    {
+        $this->assertEquals([
+            ['a' => '1', 'b' => '2'],
+            ['a' => '3', 'b' => '4'],
+        ], $this->readAll("a,b\n1,2\n\n3,4\n\n"));
+    }
+
+    public function testPadsShortRowsAndDropsExtraFields()
+    {
+        $this->assertEquals([
+            ['a' => '1', 'b' => ''],
+            ['a' => '3', 'b' => '4'],
+        ], $this->readAll("a,b\n1\n3,4,5\n"));
+    }
+
+    public function testEmptyFileYieldsNoRows()
+    {
+        $this->assertEquals([], $this->readAll(''));
+    }
+
+    public function testSuppliedHeadingsReadFirstLineAsData()
+    {
+        $this->assertEquals([
+            ['id' => '1', 'name' => 'Bob'],
+            ['id' => '2', 'name' => 'Bill'],
+        ], $this->readAll("1,Bob\n2,Bill\n", ['headings' => ['id', 'name']]));
+    }
+
+    public function testSuppliedHeadingsWithBomAndQuotedFirstField()
+    {
+        $this->assertEquals([
+            ['name' => 'ACME, Inc.', 'n' => '42'],
+        ], $this->readAll(Parser::BOM . "\"ACME, Inc.\",42\n", ['headings' => ['name', 'n']]));
+    }
+}
