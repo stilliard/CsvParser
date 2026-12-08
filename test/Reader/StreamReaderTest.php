@@ -89,4 +89,19 @@ class StreamReaderTest extends \PHPUnit_Framework_TestCase
             ['name' => 'ACME, Inc.', 'n' => '42'],
         ], $this->readAll(Parser::BOM . "\"ACME, Inc.\",42\n", ['headings' => ['name', 'n']]));
     }
+
+    public function testCrOnlyLineEndings()
+    {
+        $this->assertEquals([
+            ['a,b' => '1', 'c' => '2'],
+            ['a,b' => '3', 'c' => '4'],
+        ], $this->readAll(Parser::BOM . "\"a,b\",c\r1,2\r3,4\r"));
+    }
+
+    public function testCrInsideQuotedFieldKeptForCrlfFiles()
+    {
+        $this->assertEquals([
+            ['a' => "1\r2", 'b' => '3'],
+        ], $this->readAll("a,b\r\n\"1\r2\",3\r\n"));
+    }
 }
